@@ -15,6 +15,7 @@ setiap fitur ada di folder sendiri dan bisa dinyalakan/dimatikan lewat `.env`.
 | **AI FAQ** | Menjawab pertanyaan pemain di 1 channel, hanya dari knowledge base lokal (`src/modules/ai-faq/knowledge/*.md`). Mendukung Claude (Anthropic) atau Gemini |
 | **Garuda API** | Resource di server RedM yang menjadi satu-satunya jalan bot ke database: tanda tangan HMAC, izin bertingkat dari role Discord (`viewer`/`staff`/`admin`/`owner`), dan audit setiap perubahan. **Kode resource belum dipublikasikan di repo ini** |
 | **Panel Donasi** | Panel khusus staff untuk memasukkan kuda donasi ke tabel `player_horses` lewat Garuda API, lengkap dengan konfirmasi dan log. Jenis lain (pet, kantong, wagon) menyusul |
+| **Kelola Player** | Slash command staff lewat Garuda API: `/player`, `/inventory`, `/revive`, `/uang`, `/item`. Perubahan hanya untuk player online (fungsi RSG Core), player offline bisa dilihat |
 | **Upload Gambar** | Panel untuk role tertentu: upload gambar → disimpan di Cloudflare R2 → dapat link permanen (misal untuk pinboard in-game) |
 
 Setiap fitur otomatis **nonaktif** kalau env var wajibnya belum diisi, jadi kamu bisa mulai dari yang dibutuhkan saja.
@@ -28,6 +29,7 @@ Setiap fitur otomatis **nonaktif** kalau env var wajibnya belum diisi, jadi kamu
   - API key Anthropic atau Gemini (AI FAQ)
   - Server RedM dengan `oxmysql` dan RSG Core v2, tabel `players` (`citizenid`, `charinfo` JSON) dan
     `player_horses`, serta akses untuk memasang resource sendiri (Garuda API + Panel Donasi)
+  - `rsg-inventory` dan `rsg-medic` (Kelola Player)
   - Akun Cloudflare + domain di Cloudflare (Upload Gambar)
 
 ## Instalasi
@@ -121,6 +123,22 @@ default kolom kuda ada di dalam resource; sesuaikan dengan skema database server
 
 Butuh Garuda API (lihat catatan di atas). Yang boleh memakai panel: role Discord dengan level minimal
 `staff` di `garuda_api_roles`.
+
+### Kelola Player
+Tidak ada env var baru: butuh Garuda API ON. Jalankan `npm run deploy-commands` sekali untuk mendaftarkan command-nya.
+
+| Command | Level minimal |
+|---|---|
+| `/player <citizenid>`: job, uang, status online | `viewer` |
+| `/inventory <citizenid>` | `viewer` |
+| `/revive <citizenid>` | `staff` |
+| `/uang <tambah/kurangi/set> <citizenid> <jenis> <jumlah> [alasan]` | `owner` |
+| `/item <beri/ambil> <citizenid> <item> <jumlah>` | `owner` |
+
+- Uang, item, dan revive hanya untuk player **online**, lewat fungsi RSG Core (langsung terasa in-game).
+  Player offline hanya bisa dilihat. Jenis uang & nama item muncul sebagai saran saat mengetik, diambil dari RSG.
+- `/revive` butuh export `AdminRevive(source)` di `rsg-medic` (server-side) yang menjalankan revive admin
+  server-mu. Tanpa export itu, `/revive` membalas "revive tidak tersedia".
 
 ### Upload Gambar (Cloudflare R2)
 | Variabel | Keterangan |
@@ -229,8 +247,11 @@ Menghapus gambar: hapus file di bucket R2, lalu **Purge Cache** link-nya di dash
 │   └── modules/           # SETIAP FITUR = 1 FOLDER (otomatis dimuat)
 │       ├── general/       # /ping
 │       ├── ai-faq/        # AI FAQ (+ knowledge/ berisi info server, log pertanyaan tak terjawab)
-│       ├── donation/      # Panel donasi (index.js, shared.js, horse.js)
-│       └── image-upload/  # Upload gambar
+│       ├── image-upload/  # Upload gambar
+│       └── redm/          # GRUP fitur yang memakai Garuda API (server RedM)
+│           ├── shared.js  # Helper bersama grup redm (muat data dari API + coba ulang)
+│           ├── donation/  # Panel donasi (index.js, shared.js, horse.js)
+│           └── player/    # Kelola player: /player /inventory /revive /uang /item
 ├── .env.example           # Contoh isi .env
 └── start-bot.bat          # Jalankan bot di Windows
 ```
@@ -239,6 +260,7 @@ Menghapus gambar: hapus file di bucket R2, lalu **Purge Cache** link-nya di dash
 - **`lib/`**: kode yang dipakai lebih dari 1 fitur.
 - **`modules/`**: semua milik 1 fitur (command, tombol, event, interval, **dan datanya**, misal
   `ai-faq/knowledge/`) ada di 1 folder. Folder yang namanya diawali `_` tidak dimuat.
+  Folder **tanpa** `index.js` (misal `redm/`) dianggap grup: fitur-fitur di dalamnya dimuat dengan aturan yang sama.
 
 ## Menambah Fitur Baru
 

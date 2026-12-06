@@ -1,8 +1,9 @@
 const { ActionRowBuilder, ButtonBuilder, ButtonStyle, MessageFlags } = require('discord.js');
-const config = require('../../config');
-const logger = require('../../lib/logger');
-const api = require('../../lib/garuda-api');
-const { baseEmbed, errorEmbed } = require('../../lib/embeds');
+const config = require('../../../config');
+const logger = require('../../../lib/logger');
+const api = require('../../../lib/garuda-api');
+const { baseEmbed, errorEmbed } = require('../../../lib/embeds');
+const { loadWithRetry } = require('../shared');
 
 /**
  * FITUR: Panel donasi untuk staff Garuda RedM.
@@ -33,7 +34,6 @@ const TYPES = [
 
 const PANEL_PREFIX = 'donation:panel:';
 const STAFF_LEVELS = ['staff', 'admin', 'owner'];
-const RELOAD_INTERVAL_MS = 60 * 1000;
 let enabled = false;
 
 function findType(key) {
@@ -138,22 +138,6 @@ async function ensurePanel(client) {
   }
 }
 
-/**
- * Muat data tiap jenis donasi dari API (misal katalog kuda).
- * Kalau API belum bisa dihubungi, dicoba ulang tiap 1 menit sampai berhasil.
- * Log hanya ditulis saat penyebab gagalnya berubah, supaya console bot tidak penuh tiap menit.
- */
-async function loadType(type, lastError = null) {
-  try {
-    await type.load();
-  } catch (err) {
-    if (err.code !== lastError) {
-      logger.warn(`Gagal memuat data donasi "${type.key}" dari API (${err.code}): ${err.message}. Dicoba ulang tiap 1 menit.`);
-    }
-    setTimeout(() => loadType(type, err.code), RELOAD_INTERVAL_MS);
-  }
-}
-
 function init(client) {
   const { channelId } = config.features.donation;
 
@@ -174,12 +158,12 @@ function init(client) {
   client.once('clientReady', () => {
     ensurePanel(client);
     for (const type of TYPES) {
-      if (!type.comingSoon && type.load) loadType(type);
+      if (!type.comingSoon && type.load) loadWithRetry(`data donasi "${type.key}"`, type.load);
     }
     logger.info(`Fitur donasi aktif di channel ${channelId}.`);
   });
 }
 
-/** @type {import('../../lib/modules').BotModule} */
+/** @type {import('../../../lib/modules').BotModule} */
 const modul = { components: { prefix: 'donation', handle }, init };
 module.exports = modul;

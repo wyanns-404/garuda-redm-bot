@@ -9,9 +9,9 @@ const {
   TextInputBuilder,
   TextInputStyle,
 } = require('discord.js');
-const logger = require('../../lib/logger');
-const api = require('../../lib/garuda-api');
-const { baseEmbed, errorEmbed } = require('../../lib/embeds');
+const logger = require('../../../lib/logger');
+const api = require('../../../lib/garuda-api');
+const { baseEmbed, errorEmbed } = require('../../../lib/embeds');
 const { drafts, sendDonationLog } = require('./shared');
 
 /**
@@ -48,7 +48,7 @@ const customId = (action, draftId) => ['donation', KEY, action, draftId].filter(
 
 // ============================================================
 // Daftar kuda: diambil dari API (GET /catalog/horses).
-// File sumbernya ada di resource: redm-resources/garuda-api/data/horses.json
+// File sumbernya ada di repo server: resources/[wyanns]/wyn_discord/data/horses.json
 // ============================================================
 
 let groups = [];
@@ -90,16 +90,6 @@ function parseHeight(raw) {
   if (number === 0) return HEIGHT_DEFAULT;
   if (number < HEIGHT_MIN || number > HEIGHT_MAX) return null;
   return String(number);
-}
-
-/** Pesan untuk staff dari error Garuda API. */
-function apiErrorMessage(err) {
-  if (err.status === 0) return 'Server API tidak bisa dihubungi.';
-  if (err.code === 'DISABLED') return 'Garuda API sedang dimatikan di server RedM.';
-  if (err.status === 403) return 'Kamu tidak punya akses untuk aksi ini.';
-  if (err.status === 409) return 'Permintaan yang sama masih diproses, tunggu sebentar.';
-  if (err.status === 400) return `Data ditolak API: ${err.message}`;
-  return `Terjadi kesalahan di API (${err.code}).`;
 }
 
 function tierLabel(value) {
@@ -259,7 +249,7 @@ async function handleFormSubmit(interaction) {
     player = await api.request('GET', `/players/${citizenid}`, { actor: api.actorFrom(interaction) });
   } catch (err) {
     const message =
-      err.code === 'PLAYER_NOT_FOUND' ? `Citizen ID \`${citizenid}\` tidak ditemukan di tabel players.` : apiErrorMessage(err);
+      err.code === 'PLAYER_NOT_FOUND' ? `Citizen ID \`${citizenid}\` tidak ditemukan di tabel players.` : api.describeError(err);
     return interaction.editReply({ embeds: [errorEmbed(message)] });
   }
 
@@ -314,7 +304,7 @@ async function save(interaction, draft) {
     const reason =
       err.code === 'PLAYER_NOT_FOUND'
         ? `Citizen ID \`${draft.citizenid}\` sudah tidak ada di tabel players.`
-        : `${apiErrorMessage(err)}\nTekan **Simpan** lagi untuk mencoba ulang (aman, tidak akan membuat kuda dobel).`;
+        : `${api.describeError(err)}\nTekan **Simpan** lagi untuk mencoba ulang (aman, tidak akan membuat kuda dobel).`;
     return interaction.editReply(buildConfirmation(draft, `❌ ${reason}`));
   }
 

@@ -1,6 +1,6 @@
 const crypto = require('crypto');
-const config = require('../../config');
-const logger = require('../../lib/logger');
+const config = require('../../../config');
+const logger = require('../../../lib/logger');
 
 /**
  * Helper yang dipakai SEMUA jenis donasi (kuda, pet, wagon, ...).

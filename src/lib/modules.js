@@ -22,6 +22,8 @@ const MODULES_DIR = path.join(__dirname, '..', 'modules');
  * @typedef {Object} SlashCommand
  * @property {import('discord.js').SlashCommandBuilder | import('discord.js').SlashCommandOptionsOnlyBuilder} data Nama, deskripsi & opsi command
  * @property {(interaction: import('discord.js').ChatInputCommandInteraction) => Promise<unknown>} execute Dijalankan saat command dipakai
+ * @property {(interaction: import('discord.js').AutocompleteInteraction) => Promise<unknown>} [autocomplete]
+ *   Opsional: saran saat mengetik opsi yang memakai setAutocomplete(true)
  */
 
 /**
@@ -33,20 +35,24 @@ const MODULES_DIR = path.join(__dirname, '..', 'modules');
 
 /**
  * Muat semua fitur dari src/modules/. Setiap folder = 1 fitur, file utamanya index.js.
+ * Folder TANPA index.js = grup fitur (misal src/modules/redm/), fitur di dalamnya dimuat dengan aturan yang sama.
  * Folder yang namanya diawali "_" (misal _contoh) dilewati, jadi aman untuk contoh/draft.
  *
- * Nambah fitur baru = bikin folder baru di src/modules/, TIDAK PERLU daftarin di tempat lain.
+ * Nambah fitur baru = bikin folder baru di src/modules/ (atau di dalam grup), TIDAK PERLU daftarin di tempat lain.
  *
+ * @param {string} [dir]
  * @returns {BotModule[]}
  */
-function loadModules() {
+function loadModules(dir = MODULES_DIR) {
   return fs
-    .readdirSync(MODULES_DIR, { withFileTypes: true })
+    .readdirSync(dir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith('_'))
-    .map((entry) => {
-      const mod = require(path.join(MODULES_DIR, entry.name));
-      logger.debug(`Modul dimuat: ${entry.name}`);
-      return mod;
+    .flatMap((entry) => {
+      const folder = path.join(dir, entry.name);
+      if (!fs.existsSync(path.join(folder, 'index.js'))) return loadModules(folder);
+
+      logger.debug(`Modul dimuat: ${path.relative(MODULES_DIR, folder)}`);
+      return [require(folder)];
     });
 }
 

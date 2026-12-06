@@ -3,7 +3,7 @@ const axios = require('axios');
 const config = require('../config');
 
 /**
- * Client untuk Garuda API (resource di server RedM, kode sumber di redm-resources/garuda-api/, belum dipublikasikan).
+ * Client untuk Garuda API (resource di server RedM, kode sumber di repo server: resources/[wyanns]/wyn_discord/).
  * Semua akses data server (player, kuda, dll) lewat sini, bot TIDAK lagi ke MySQL langsung.
  *
  * Setiap request ditandatangani HMAC-SHA256 dengan GARUDA_API_SECRET (+ timestamp & nonce),
@@ -26,7 +26,7 @@ function isConfigured() {
 }
 
 /**
- * Teks yang ditandatangani. HARUS sama persis dengan signingString di redm-resources/garuda-api/server/auth.js.
+ * Teks yang ditandatangani. HARUS sama persis dengan signingString di repo server: resources/[wyanns]/wyn_discord/server/auth.js.
  */
 function signingString({ method, path, timestamp, nonce, requestId, actor, body }) {
   const bodyHash = crypto.createHash('sha256').update(body).digest('hex');
@@ -107,4 +107,14 @@ async function request(method, path, { actor = null, body, requestId = null } = 
   throw new GarudaApiError(res.status, error.code || `HTTP_${res.status}`, error.message || `HTTP ${res.status}`);
 }
 
-module.exports = { GarudaApiError, isConfigured, actorFrom, request };
+/** Pesan untuk staff dari error Garuda API (dipakai semua fitur yang memakai API). */
+function describeError(err) {
+  if (err.status === 0) return 'Server API tidak bisa dihubungi.';
+  if (err.code === 'DISABLED') return 'Garuda API sedang dimatikan di server RedM.';
+  if (err.status === 403) return 'Kamu tidak punya akses untuk aksi ini.';
+  if (err.code === 'IN_PROGRESS') return 'Permintaan yang sama masih diproses, tunggu sebentar.';
+  if ([400, 404, 409, 503].includes(err.status)) return `Ditolak API: ${err.message}`;
+  return `Terjadi kesalahan di API (${err.code}).`;
+}
+
+module.exports = { GarudaApiError, isConfigured, actorFrom, request, describeError };

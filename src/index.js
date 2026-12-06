@@ -33,6 +33,15 @@ client.once('clientReady', () => {
 });
 
 client.on('interactionCreate', async (interaction) => {
+  // Saran saat mengetik opsi command (autocomplete): cukup dicatat kalau gagal, tidak ada balasan error
+  if (interaction.isAutocomplete()) {
+    await commands
+      .get(interaction.commandName)
+      ?.autocomplete?.(interaction)
+      .catch((err) => logger.error(`Autocomplete ${interaction.commandName} gagal:`, err));
+    return;
+  }
+
   let handler;
   if (interaction.isChatInputCommand()) {
     handler = commands.get(interaction.commandName)?.execute;
