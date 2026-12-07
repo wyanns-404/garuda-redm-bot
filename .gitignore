@@ -8,6 +8,9 @@
 !/src/modules/ai-faq/knowledge/example.md
 /src/modules/ai-faq/*.log
 
+# Penjaga voice: channel terakhir per server (data runtime)
+/src/modules/voice-guard/data/
+
 .DS_Store
 .vscode/
 .idea/

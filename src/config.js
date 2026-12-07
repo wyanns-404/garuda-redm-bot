@@ -22,6 +22,9 @@ module.exports = {
       workerUrl: process.env.IMAGE_WORKER_URL || null,
       uploadSecret: process.env.IMAGE_UPLOAD_SECRET || null,
     },
+    voiceGuard: {
+      token: process.env.VOICE_BOT_TOKEN || null,
+    },
   },
   garudaApi: {
     // Saklar ON/OFF: hanya ON kalau persis "true". Saat OFF bot tidak memanggil API sama sekali.

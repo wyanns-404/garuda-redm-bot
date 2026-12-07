@@ -17,6 +17,7 @@ setiap fitur ada di folder sendiri dan bisa dinyalakan/dimatikan lewat `.env`.
 | **Panel Donasi** | Panel khusus staff untuk memasukkan kuda donasi ke tabel `player_horses` lewat Garuda API, lengkap dengan konfirmasi dan log. Jenis lain (pet, kantong, wagon) menyusul |
 | **Kelola Player** | Slash command staff lewat Garuda API: `/player`, `/inventory`, `/revive`, `/uang`, `/item`. Perubahan hanya untuk player online (fungsi RSG Core), player offline bisa dilihat |
 | **Upload Gambar** | Panel untuk role tertentu: upload gambar → disimpan di Cloudflare R2 → dapat link permanen (misal untuk pinboard in-game) |
+| **Penjaga Voice** | Bot kedua (token sendiri, bisa dipakai server Discord mana pun): `/panggilpenunggu` memanggilnya ke channel voice pemanggil, `/usirpenunggu` mengeluarkannya. Bot duduk di sana (mute + deafen), ingat channel terakhir per server, dan otomatis masuk lagi setelah terputus, ditendang, atau restart. Jalan di proses yang sama, jadi tetap 1 deployment |
 
 Setiap fitur otomatis **nonaktif** kalau env var wajibnya belum diisi, jadi kamu bisa mulai dari yang dibutuhkan saja.
 
@@ -236,6 +237,53 @@ export default {
 Menghapus gambar: hapus file di bucket R2, lalu **Purge Cache** link-nya di dashboard domain
 (gambar di-cache hingga 1 tahun).
 
+### Penjaga Voice (bot kedua)
+| Variabel | Keterangan |
+|---|---|
+| `VOICE_BOT_TOKEN` | Token bot **kedua** (aplikasi bot terpisah). Kosong = fitur mati |
+
+1. Discord Developer Portal → buat aplikasi baru → **Bot** → *Reset Token* → isi `VOICE_BOT_TOKEN`, restart bot.
+   Tidak perlu privileged intent apa pun. Command `/panggilpenunggu` & `/usirpenunggu` didaftarkan otomatis (global)
+   saat bot kedua login, **tidak** lewat `npm run deploy-commands`.
+2. Atur izin & link undang (lihat **Izin & link undang** di bawah), lalu undang bot ke server.
+3. Di server Discord: masuk ke channel voice, lalu jalankan `/panggilpenunggu`. Untuk mengeluarkannya: `/usirpenunggu`
+   (harus satu channel dengan penunggu, atau punya izin **Move Members**).
+
+Channel terakhir per server disimpan di `src/modules/voice-guard/data/channels.json` (dibuat otomatis, jangan dihapus
+saat update). Bot masuk dalam keadaan mute + deafen tanpa koneksi audio (tidak butuh library voice), jadi tambahan
+RAM-nya kecil. Kalau di-disconnect / dipindah lewat Discord, bot kembali dalam 5 detik: pakai `/usirpenunggu`.
+
+#### Izin & link undang
+
+| Izin | Wajib | Untuk apa |
+|---|---|---|
+| **View Channels** | Ya | Melihat channel voice tujuan |
+| **Connect** | Ya | Masuk ke channel voice |
+| **Move Members** | Tidak | Hanya kalau bot harus bisa masuk ke channel voice yang **penuh** (user limit) |
+
+Scope: `bot` + `applications.commands`. Tidak perlu Send Messages: balasan command tetap terkirim tanpa izin itu.
+Tidak perlu privileged intent (Presence, Server Members, Message Content) di tab **Bot**.
+
+Link undang (ganti `CLIENT_ID` dengan *Application ID* bot kedua, di tab **General Information**):
+
+```
+# Minimal (View Channels + Connect)
+https://discord.com/oauth2/authorize?client_id=CLIENT_ID&scope=bot+applications.commands&permissions=1049600
+
+# + Move Members (bisa masuk channel penuh)
+https://discord.com/oauth2/authorize?client_id=CLIENT_ID&scope=bot+applications.commands&permissions=17826816
+```
+
+Supaya server lain bisa mengundang lewat tombol **Add App** di profil bot (tanpa membagikan link di atas):
+1. Tab **Bot** → aktifkan **Public Bot**.
+2. Tab **Installation** → *Installation Contexts*: centang **Guild Install**, matikan **User Install**
+   (command hanya jalan di server).
+3. Masih di **Installation** → *Install Link*: **Discord Provided Link** → *Default Install Settings* →
+   Guild Install: scope `applications.commands` + `bot`, izin **Connect** + **View Channels** → *Save Changes*.
+
+Kalau bot sudah di server tapi tidak bisa masuk ke channel tertentu, cek *permission overwrite* channel itu
+(Edit Channel → Permissions): role bot harus boleh **View Channel** dan **Connect** di sana.
+
 ## Struktur Folder
 
 ```
@@ -248,6 +296,7 @@ Menghapus gambar: hapus file di bucket R2, lalu **Purge Cache** link-nya di dash
 │       ├── general/       # /ping
 │       ├── ai-faq/        # AI FAQ (+ knowledge/ berisi info server, log pertanyaan tak terjawab)
 │       ├── image-upload/  # Upload gambar
+│       ├── voice-guard/   # Penjaga voice (bot kedua)
 │       └── redm/          # GRUP fitur yang memakai Garuda API (server RedM)
 │           ├── shared.js  # Helper bersama grup redm (muat data dari API + coba ulang)
 │           ├── donation/  # Panel donasi (index.js, shared.js, horse.js)
